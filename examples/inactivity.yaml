@@ -171,9 +171,11 @@ script:
                 id: back_light
             - delay: 0.5s
             - lambda: |-
+                id(rwv).set_display_awake(true);
                 id(rwv).disable_touch(false);
       - delay: 15s
       - light.turn_off:
           id: back_light
       - lambda: |-
+          id(rwv).set_display_awake(false);
           id(rwv).disable_touch(true);

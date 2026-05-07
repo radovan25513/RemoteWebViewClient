@@ -16,6 +16,7 @@ CONF_FULL_FRAME_AREA_THRESHOLD = "full_frame_area_threshold"
 CONF_FULL_FRAME_EVERY = "full_frame_every"
 CONF_EVERY_NTH_FRAME = "every_nth_frame"
 CONF_MIN_FRAME_INTERVAL = "min_frame_interval"
+CONF_SLEEP_MIN_FRAME_INTERVAL = "sleep_min_frame_interval"
 CONF_JPEG_QUALITY = "jpeg_quality"
 CONF_MAX_BYTES_PER_MSG = "max_bytes_per_msg"
 CONF_BIG_ENDIAN = "big_endian"
@@ -70,6 +71,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_FULL_FRAME_EVERY): cv.int_,
         cv.Optional(CONF_EVERY_NTH_FRAME): cv.int_,
         cv.Optional(CONF_MIN_FRAME_INTERVAL): cv.int_,
+        cv.Optional(CONF_SLEEP_MIN_FRAME_INTERVAL): cv.int_,
         cv.Optional(CONF_JPEG_QUALITY): cv.int_,
         cv.Optional(CONF_MAX_BYTES_PER_MSG): cv.int_,
         cv.Optional(CONF_BIG_ENDIAN): cv.boolean,
@@ -126,6 +128,8 @@ async def to_code(config):
         cg.add(var.set_every_nth_frame(config[CONF_EVERY_NTH_FRAME]))
     if CONF_MIN_FRAME_INTERVAL in config:
         cg.add(var.set_min_frame_interval(config[CONF_MIN_FRAME_INTERVAL]))
+    if CONF_SLEEP_MIN_FRAME_INTERVAL in config:
+        cg.add(var.set_sleep_min_frame_interval(config[CONF_SLEEP_MIN_FRAME_INTERVAL]))
     if CONF_JPEG_QUALITY in config:
         cg.add(var.set_jpeg_quality(config[CONF_JPEG_QUALITY]))
     if CONF_MAX_BYTES_PER_MSG in config:

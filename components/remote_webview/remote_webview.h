@@ -44,11 +44,13 @@ class RemoteWebView : public Component {
   void set_full_frame_every(int v) { full_frame_every_ = v; }
   void set_every_nth_frame(int v) { every_nth_frame_ = v; }
   void set_min_frame_interval(int v) { min_frame_interval_ = v; }
+  void set_sleep_min_frame_interval(int v) { sleep_min_frame_interval_ = v; }
   void set_jpeg_quality(int v) { jpeg_quality_ = v; }
   void set_max_bytes_per_msg(int v) { max_bytes_per_msg_ = v; }
   void set_big_endian(bool v) { rgb565_big_endian_ = v; }
   void set_rotation(int v) { rotation_ = v; }
   void disable_touch(bool disable);
+  void set_display_awake(bool awake);
   bool open_url(const std::string &s);
   std::string get_current_url() const;
   void set_url_sensor(text_sensor::TextSensor *s) { url_sensor_ = s; }
@@ -94,11 +96,14 @@ class RemoteWebView : public Component {
   int full_frame_every_{-1};
   int every_nth_frame_{-1};
   int min_frame_interval_{-1};
+  int sleep_min_frame_interval_{-1};
   int jpeg_quality_{-1};
   int max_bytes_per_msg_{-1};
   bool rgb565_big_endian_{true};
   int rotation_{0};
   bool touch_disabled_{false};
+  bool suppress_touch_until_release_{false};
+  bool display_awake_{true};
 
 #if REMOTE_WEBVIEW_HW_JPEG
   jpeg_decoder_handle_t hw_dec_{nullptr};
@@ -154,7 +159,22 @@ class RemoteWebView : public Component {
 
   bool ws_send_touch_event_(proto::TouchType type, int x, int y, uint8_t pid);
   bool ws_send_keepalive_();
+  bool ws_send_display_state_();
   bool ws_send_open_url_(const char *url, uint16_t flags);
+  template<typename StateT> bool should_suppress_touch_(StateT state) {
+    if (touch_disabled_ || !display_awake_) {
+      suppress_touch_until_release_ = true;
+      return true;
+    }
+
+    if (!suppress_touch_until_release_)
+      return false;
+
+    if (state == touchscreen::STATE_RELEASING || state == touchscreen::STATE_RELEASED) {
+      suppress_touch_until_release_ = false;
+    }
+    return true;
+  }
 
   std::string resolve_device_id_() const;
   std::string build_ws_uri_() const;

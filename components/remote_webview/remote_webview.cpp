@@ -258,6 +258,7 @@ void RemoteWebView::ws_event_handler_(void *handler_arg, esp_event_base_t, int32
       if (self_ && !self_->url_.empty()) {
         self_->ws_send_open_url_(self_->url_.c_str(), 0);
       }
+      if (self_) self_->ws_send_display_state_();
       break;
 
     case WEBSOCKET_EVENT_DISCONNECTED:
@@ -594,11 +595,33 @@ bool RemoteWebView::ws_send_keepalive_() {
   return r == (int)n;
 }
 
+bool RemoteWebView::ws_send_display_state_() {
+  if (!ws_client_ || !ws_send_mtx_ || !esp_websocket_client_is_connected(ws_client_))
+    return false;
+
+  uint8_t pkt[sizeof(proto::DisplayStatePacket)];
+  const size_t n = proto::build_display_state_packet(display_awake_, pkt);
+  if (!n) return false;
+
+  const TickType_t to = pdMS_TO_TICKS(50);
+  if (xSemaphoreTake(ws_send_mtx_, to) != pdTRUE)
+    return false;
+
+  const int r = esp_websocket_client_send_bin(ws_client_, (const char*)pkt, (int)n, to);
+  xSemaphoreGive(ws_send_mtx_);
+  return r == (int)n;
+}
+
 void RemoteWebViewTouchListener::update(const touchscreen::TouchPoints_t &pts) {
   if (!parent_) return;
 
   const uint64_t now = esp_timer_get_time();
   for (auto &p : pts) {
+    if (parent_->should_suppress_touch_(p.state)) {
+      ESP_LOGD(TAG, "touch suppressed while display is sleeping/disabled");
+      continue;
+    }
+
     switch (p.state) {
       case touchscreen::STATE_PRESSED:
         parent_->ws_send_touch_event_(proto::TouchType::Down, p.x, p.y, p.id);
@@ -621,19 +644,33 @@ void RemoteWebViewTouchListener::update(const touchscreen::TouchPoints_t &pts) {
 
 void RemoteWebViewTouchListener::release() {
   if (!parent_) return;
+  if (parent_->should_suppress_touch_(touchscreen::STATE_RELEASED)) return;
   
   parent_->ws_send_touch_event_(proto::TouchType::Up, 0, 0, 0);
 }
 
 void RemoteWebViewTouchListener::touch(touchscreen::TouchPoint tp) {
   if (!parent_) return;
+  if (parent_->should_suppress_touch_(touchscreen::STATE_PRESSED)) return;
   
   parent_->ws_send_touch_event_(proto::TouchType::Down, tp.x, tp.y, tp.id);
 }
 
 void RemoteWebView::disable_touch(bool disable) {
   touch_disabled_ = disable;
+  if (disable) suppress_touch_until_release_ = true;
   ESP_LOGD(TAG, "touch %s", disable ? "disabled" : "enabled");
+}
+
+void RemoteWebView::set_display_awake(bool awake) {
+  if (display_awake_ == awake) return;
+  display_awake_ = awake;
+  if (!awake) {
+    touch_disabled_ = true;
+    suppress_touch_until_release_ = true;
+  }
+  ESP_LOGD(TAG, "display state: %s", awake ? "awake" : "sleeping");
+  ws_send_display_state_();
 }
 
 void RemoteWebView::set_server(const std::string &s) {
@@ -727,6 +764,7 @@ std::string RemoteWebView::build_ws_uri_() const {
   append_q_int_(uri,   "ffe",  full_frame_every_);
   append_q_int_(uri,   "enf",  every_nth_frame_);
   append_q_int_(uri,   "mfi",  min_frame_interval_);
+  append_q_int_(uri,   "smfi", sleep_min_frame_interval_);
   append_q_int_(uri,   "q",    jpeg_quality_);
   append_q_int_(uri,   "mbpm", max_bytes_per_msg_);
 
