@@ -163,7 +163,11 @@ class RemoteWebView : public Component {
   bool ws_send_open_url_(const char *url, uint16_t flags);
   template<typename StateT> bool should_suppress_touch_(StateT state) {
     if (touch_disabled_ || !display_awake_) {
-      suppress_touch_until_release_ = true;
+      if (state == touchscreen::STATE_RELEASING || state == touchscreen::STATE_RELEASED) {
+        suppress_touch_until_release_ = false;
+      } else {
+        suppress_touch_until_release_ = true;
+      }
       return true;
     }
 
