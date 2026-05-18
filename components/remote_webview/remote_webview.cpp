@@ -668,6 +668,9 @@ void RemoteWebView::set_display_awake(bool awake) {
   if (!awake) {
     touch_disabled_ = true;
     suppress_touch_until_release_ = true;
+  } else {
+    // Wake gesture should never leak through as a click.
+    suppress_touch_until_release_ = true;
   }
   ESP_LOGD(TAG, "display state: %s", awake ? "awake" : "sleeping");
   ws_send_display_state_();
